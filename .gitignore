@@ -1,0 +1,11 @@
+# Rust 编译产物和本地发布包
+/target/
+/dist/
+*.exe
+*.zip
+
+# 本地视频与个人配置
+*.mp4
+/config.toml
+/config.*.tmp
+/quotes.json
