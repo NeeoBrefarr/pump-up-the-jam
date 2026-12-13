@@ -1,12 +1,30 @@
 # Pump Up the Jam Player
 
-一个用 Rust 编写的 Windows 托盘播放器。它会在随机时间弹出一段《Pump Up the Jam》，配上一本正经的中英文冷笑话字幕，播完自动消失。偶尔，你还会抽到 `germany.mp4` 彩蛋。
+一个用 Rust 编写的 Windows 托盘与 macOS 菜单栏播放器。它会在随机时间弹出一段《Pump Up the Jam》，配上一本正经的中英文冷笑话字幕，播完自动消失。偶尔，你还会抽到 `germany.mp4` 彩蛋。
 
 > 光比声音传播得快。所以你总是先看见比利时，然后才听见它。
 
-播放器使用原生 Win32 界面和 Windows Media Foundation（MFPlay）。视频从本地读取，字幕内置，无需联网。每次播放都使用独立子进程，播放结束后子进程退出，托盘程序再开始下一轮倒计时。
+视频和字幕均在本地读取。Windows 使用 Win32 与 Media Foundation（MFPlay），播放结束后退出独立播放进程。macOS 使用 AppKit 与 AVFoundation，在应用内释放播放器。两个平台共用 Rust 配置、随机调度、视频抽取和字幕逻辑。
 
-## 下载 Windows 版
+## v1.1.0 下载与安装
+
+[GitHub Releases](https://github.com/NeeoBrefarr/pump-up-the-jam/releases) 中的 v1.0.0 仅适用于 Windows。v1.1.0 的 macOS 支持处于待实机验证阶段，以下文件名为构建输出，不代表已经发布。
+
+| 发行包后缀 | 平台 |
+| --- | --- |
+| `Windows-x64.zip` | Windows 10 / 11 x64 |
+| `macOS-arm64.zip` | macOS 13+，Apple Silicon |
+| `macOS-x64.zip` | macOS 13+，Intel |
+| `macOS-Universal.zip` | macOS 13+，两类芯片通用 |
+
+### macOS 快速开始
+
+1. 完整解压，将 `Pump Up the Jam.app` 移入「应用程序」。构建包采用临时签名，没有 Developer ID 签名及 Apple 公证，Gatekeeper 可能阻止启动。请仅运行可信来源的应用，或自行从源码构建。
+2. 打开应用，选择「立即测试」或「测试彩蛋视频」。点击「保存并后台潜伏」后，从顶部菜单栏的音符图标查看下次播放时间、更改设置或退出。应用不常驻 Dock。
+3. 按 Esc 或双击视频提前关闭。启用「登录时启动」后，应用启动时直接进入菜单栏；系统可能要求在「系统设置 → 通用 → 登录项」中批准。
+4. 配置保存在 `~/Library/Application Support/Pump Up the Jam/config.toml`，自定义 `quotes.json` 也放在此目录。可在该目录的 `movies/` 下放入同名视频覆盖内置资源，不要修改签名后的 `.app`。
+
+### Windows 下载
 
 在 [GitHub Releases](https://github.com/NeeoBrefarr/pump-up-the-jam/releases) 的 **Assets** 中选择 `Pump-Up-the-Jam-v*.zip`，完整解压后运行 `cunk-jam-daemon.exe`。如果已有旧版在运行，请先从系统托盘退出。
 
@@ -98,6 +116,34 @@ language = "mixed"
 语言筛选依据是句子中是否包含汉字。文件缺失、格式错误或筛选后没有可用句子时，程序会回退到对应语言的内置字幕。
 
 ## 从源码构建
+
+### macOS 13+
+
+安装 Rust stable 和 Xcode Command Line Tools，准备项目 `movies/` 中的两个视频。在仓库根目录执行：
+
+```bash
+export MACOSX_DEPLOYMENT_TARGET=13.0
+cargo test --locked
+cargo run --release --locked
+```
+
+直接运行适合开发测试。要使用登录项，请打包并安装 `.app`。将原始 v1.0.0 发行 ZIP 放到 `dist/Pump-Up-the-Jam-v1.0.0.zip`，安装 Python 3.10+，再执行：
+
+```bash
+export MACOSX_DEPLOYMENT_TARGET=13.0
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+cargo build --locked --release --target aarch64-apple-darwin
+cargo build --locked --release --target x86_64-apple-darwin
+python3 -I scripts/package.py macOS
+```
+
+打包脚本校验 v1.0.0 ZIP 的 SHA-256，仅复用两个 MP4，在 `dist/` 生成三个 macOS 包。Universal 使用 `lipo` 合并两种架构。实机验收时请分别检查首次运行、菜单栏重新打开、两段视频的画面和声音、20 秒自动关闭、Esc、双击、登录项开关和退出。
+
+### 自动构建
+
+[GitHub Actions](.github/workflows/release.yml) 在 PR、推送 main 或手动触发时测试并上传构建产物。推送与 Cargo 版本一致的 `vX.Y.Z` 标签时，双平台构建成功后额外创建含四个 ZIP 与 SHA-256 清单的 **Release 草稿**，需人工验收后发布。工作流依赖本仓库的 v1.0.0 附件，且需要允许标签任务写入 Releases。
+
+### Windows
 
 在 Windows 上安装稳定版 Rust 和对应的链接工具链。在项目根目录打开 PowerShell，先退出正在运行的旧版，避免 Windows 锁定 EXE，然后执行：
 

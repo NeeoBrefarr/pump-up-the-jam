@@ -1,5 +1,11 @@
 use std::{fs, path::PathBuf};
 
+#[cfg(target_os = "macos")]
+pub fn home() -> PathBuf {
+    PathBuf::from(std::env::var_os("HOME").expect("无法确定用户目录"))
+        .join("Library/Application Support/Pump Up the Jam")
+}
+#[cfg(windows)]
 pub fn home() -> PathBuf {
     std::env::current_exe()
         .unwrap()
@@ -97,6 +103,7 @@ impl Config {
     }
     pub fn save(&self) -> Result<(), String> {
         self.validate()?;
+        fs::create_dir_all(home()).map_err(|e| e.to_string())?;
         let tmp = home().join(format!("config.{}.tmp", std::process::id()));
         fs::write(&tmp, self.text())
             .and_then(|_| fs::rename(tmp, home().join("config.toml")))
@@ -105,7 +112,23 @@ impl Config {
 }
 pub fn movie(name: &str) -> Result<PathBuf, String> {
     let dir = home();
-    for folder in [dir.clone(), dir.join("movies"), dir.join("../../movies")] {
+    #[cfg(windows)]
+    let folders = [dir.clone(), dir.join("movies"), dir.join("../../movies")];
+    #[cfg(target_os = "macos")]
+    let folders = {
+        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+        let parent = exe.parent().unwrap();
+        [
+            dir.clone(),
+            dir.join("movies"),
+            parent.join(if parent.ends_with("MacOS") {
+                "../Resources/movies"
+            } else {
+                "../../movies"
+            }),
+        ]
+    };
+    for folder in folders {
         let p = folder.join(name);
         if p.is_file() {
             return Ok(p);

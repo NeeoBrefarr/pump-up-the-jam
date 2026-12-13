@@ -1,4 +1,5 @@
-use crate::{random, wide};
+use super::{random, wide};
+use crate::scheduler::{delay, draw};
 use std::{
     ffi::c_void,
     os::windows::ffi::OsStrExt,
@@ -84,24 +85,6 @@ unsafe extern "system" fn subtitle(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
     }
     EndPaint(hwnd, &ps);
     0
-}
-
-// 每轮不放回抽取；跨轮时避开上一轮最后一条。
-fn draw(pool: &mut Vec<usize>, count: usize, previous: Option<usize>) -> usize {
-    if pool.is_empty() {
-        pool.extend(0..count);
-        if let Some(last) = previous.filter(|_| count > 1) {
-            pool.swap(last, count - 1);
-            return pool.swap_remove(random(count as u32 - 1) as usize);
-        }
-    }
-    pool.swap_remove(random(pool.len() as u32) as usize)
-}
-
-fn delay(text: &str) -> u128 {
-    let units: usize = text.chars().map(|c| if c.is_ascii() { 1 } else { 2 }).sum();
-    let base = if units >= 110 { 4500 } else { 3000 };
-    (base + random(6001 - base)) as u128
 }
 
 pub fn run(path: &Path, seconds: u32, centered: bool, quotes: Vec<String>) {
@@ -288,22 +271,4 @@ unsafe fn play(create: CreatePlayer, path: &Path, seconds: u32, centered: bool, 
     ((**player).release)(player);
     DestroyWindow(hwnd); // also destroys the owned caption
     DeleteObject(caption.font);
-}
-
-#[test]
-fn subtitle_rounds() {
-    let quotes: Vec<String> = serde_json::from_str(include_str!("quotes.json")).unwrap();
-    assert_eq!(quotes.len(), 24);
-    let mut pool = Vec::new();
-    let mut previous = None;
-    for _ in 0..10 {
-        let mut seen = std::collections::HashSet::new();
-        for _ in &quotes {
-            let i = draw(&mut pool, quotes.len(), previous);
-            assert_ne!(previous, Some(i));
-            assert!(seen.insert(&quotes[i]));
-            assert!((3000..=6000).contains(&delay(&quotes[i])));
-            previous = Some(i);
-        }
-    }
 }
