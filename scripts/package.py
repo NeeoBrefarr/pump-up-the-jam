@@ -42,7 +42,7 @@ def mac_app(folder, arch, version):
                 NSHighResolutionCapable=True, NSPrincipalClass='NSApplication')
     (contents / 'Info.plist').write_bytes(plistlib.dumps(info))
     run('plutil', '-lint', contents / 'Info.plist')
-    shutil.copytree(folder / 'movies', contents / 'Resources/movies')
+    shutil.copytree(folder.parent / 'movies', contents / 'Resources/movies')
     # 临时签名只校验包完整性，不等同于 Developer ID 签名和公证。
     run('codesign', '--force', '--sign', '-', app)
     run('codesign', '--verify', '--strict', '--verbose', app)

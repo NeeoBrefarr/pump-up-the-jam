@@ -226,9 +226,9 @@ unsafe fn controls(h: HWND, c: &Config) -> HFONT {
 }
 unsafe fn read(h: HWND) -> Result<Config, String> {
     let mut c = Config::default();
-    for i in 0..5 {
+    for (i, value) in c.nums.iter_mut().enumerate() {
         let mut ok = 0;
-        c.nums[i] = GetDlgItemInt(h, 101 + i as i32, &mut ok, 0);
+        *value = GetDlgItemInt(h, 101 + i as i32, &mut ok, 0);
         if ok == 0 {
             return Err("请输入有效的非负整数。".into());
         }
